@@ -1,0 +1,15 @@
+\endpoints:
+  - name: Home Assistant
+    group: public
+    url: "https://ha.grvrm.com/"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == pat(*<title>Home Assistant</title>*)" # Check for title in HTML page
+  - name: Nextcloud
+    group: public
+    url: "https://nextcloud.grvrm.com/login?direct=1"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == pat(*<meta property=\"og:title\" content=\"Nextcloud\"/>*)" # Check for Meta property in HTML page
