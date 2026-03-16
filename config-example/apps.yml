@@ -1,15 +1,15 @@
-\endpoints:
-  - name: Home Assistant
+endpoints:
+  - name: My App
     group: public
-    url: "https://ha.grvrm.com/"
+    url: "https://app.example.com/"
     interval: 5m
     conditions:
       - "[STATUS] == 200"
-      - "[BODY] == pat(*<title>Home Assistant</title>*)" # Check for title in HTML page
-  - name: Nextcloud
+      - "[BODY] == pat(*<title>My App</title>*)" # Check for title in HTML page
+  - name: Another App
     group: public
-    url: "https://nextcloud.grvrm.com/login?direct=1"
+    url: "https://another.example.com/login"
     interval: 5m
     conditions:
       - "[STATUS] == 200"
-      - "[BODY] == pat(*<meta property=\"og:title\" content=\"Nextcloud\"/>*)" # Check for Meta property in HTML page
+      - "[BODY] == pat(*<meta property=\"og:title\" content=\"Another App\"/>*)" # Check for Meta property in HTML page
