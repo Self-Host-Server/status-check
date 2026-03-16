@@ -1,0 +1,15 @@
+endpoints:
+  - name: My App
+    group: public
+    url: "https://app.example.com/"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == pat(*<title>My App</title>*)" # Check for title in HTML page
+  - name: Another App
+    group: public
+    url: "https://another.example.com/login"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == pat(*<meta property=\"og:title\" content=\"Another App\"/>*)" # Check for Meta property in HTML page
