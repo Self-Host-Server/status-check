@@ -1,0 +1,14 @@
+metrics: true
+ui:
+  title: GRVRM Status
+  header: GRVRM Status
+  logo: "https://www.pngkey.com/png/full/177-1779903_g-logo-g-logo-png.png"
+  link: https://grvrm.com
+  dashboard-subheading: Status of different services
+  custom-css: "#social { display: none; }"
+  buttons:
+    - name: "Home"
+      link: "https://grvrm.com"
+storage:
+  type: sqlite
+  path: /data/data.db
