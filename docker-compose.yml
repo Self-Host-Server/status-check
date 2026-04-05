@@ -8,8 +8,8 @@ services:
       - GATUS_CONFIG_PATH=/public-config
     volumes:
       - ./public-config:/public-config
-      - data:/data/
-  
+      - data-public:/data/
+
   gatus-private:
     image: twinproduction/gatus:latest
     restart: always
@@ -19,6 +19,7 @@ services:
       - GATUS_CONFIG_PATH=/private-config
     volumes:
       - ./private-config:/private-config
-      - data:/data/
+      - data-private:/data/
 volumes:
-  data:
+  data-public:
+  data-private:
