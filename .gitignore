@@ -1,3 +1,4 @@
 .lh
-config/
+public-config/
+private-config/
 .codex
