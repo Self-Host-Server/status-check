@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set heading = "Edit monitor" if editing else "Add monitor" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block main %}
+<h1>{{ heading }}</h1>
+<form method="post" class="panel">
+  <label for="name">Name</label>
+  <input id="name" name="name" value="{{ fields.name }}" required{% if editing %} aria-describedby="history"{% endif %}>
+  {% if editing %}<p id="history" class="hint">Changing the name or group clears this monitor's history.</p>{% endif %}
+
+  <label for="url">Address</label>
+  <input id="url" name="url" value="{{ fields.url }}" required placeholder="https://app.example.com" aria-describedby="url-hint" autocapitalize="off" spellcheck="false">
+  <p id="url-hint" class="hint">Starts with https://, http://, tcp://, udp:// or icmp://</p>
+
+  <fieldset>
+    <legend>Who can see it</legend>
+    <label><input type="radio" name="visibility" value="public"{% if fields.visibility == "public" %} checked{% endif %}> Public</label>
+    <label><input type="radio" name="visibility" value="private"{% if fields.visibility == "private" %} checked{% endif %}> Private only</label>
+  </fieldset>
+
+  <div class="pair">
+    <div><label for="group">Group</label><input id="group" name="group" value="{{ fields.group }}"></div>
+    <div><label for="interval">Check every</label><input id="interval" name="interval" value="{{ fields.interval }}" placeholder="5m"></div>
+  </div>
+
+  <label for="conditions">Healthy when</label>
+  <textarea id="conditions" name="conditions" rows="4" required aria-describedby="conditions-hint" spellcheck="false">{{ fields.conditions }}</textarea>
+  <p id="conditions-hint" class="hint">One condition per line. Use <code>[STATUS] == 200</code> for websites and <code>[CONNECTED] == true</code> for tcp, udp and icmp.</p>
+
+  <div class="actions"><button class="button primary">Save</button><a class="button" href="/">Cancel</a></div>
+</form>
+<script src="/static/form.js"></script>
+{% endblock %}
