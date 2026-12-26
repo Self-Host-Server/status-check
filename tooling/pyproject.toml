@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi",
   "jinja2",
-  "pydantic-settings",
+  "pydantic",
   "python-multipart",
   "ruamel.yaml",
   "uvicorn",
