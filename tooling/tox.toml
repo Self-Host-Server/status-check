@@ -1,4 +1,5 @@
-# Test & task runner: uvx tox -c tooling/tox.toml
+# Test & task runner. Tox finds this file through TOX_CONFIG_FILE, set in environment.yml.
+# Without that: tox -c tooling/tox.toml
 # Default envs run when you type `tox` with no arguments
 env_list = ["lint", "types", "tests", "prettier", "toml-lint", "duplicate-code"]
 work_dir = "/tmp/.tox"
@@ -6,10 +7,10 @@ work_dir = "/tmp/.tox"
 # Shared base config inherited by all envs
 [env_run_base]
 change_dir = "{tox_root}/.." # run everything from the repo root
-# GATUS_BINARY: the tests check configs with a real gatus binary (see README)
+# GATUS_BINARY: optional; without it the tests copy gatus out of its Docker image
 pass_env = ["PATH", "GATUS_BINARY"]
 # Prettier skips the templates folder below because it breaks Jinja
-set_env = { VIRTUALENV_OVERRIDE_APP_DATA = "{work_dir}/.virtualenv", PRETTIER_GLOB = "**/*.{css,js,html,json,yml,yaml,md}" }
+set_env = { TOX_CONFIG_FILE = "tooling/tox.toml", VIRTUALENV_OVERRIDE_APP_DATA = "{work_dir}/.virtualenv", PRETTIER_GLOB = "**/*.{css,js,html,json,yml,yaml,md}" }
 
 # --- Linting ----------------------------------------------------------------
 
@@ -221,8 +222,6 @@ allowlist_externals = ["tox"]
 commands = [
   [
     "tox",
-    "-c",
-    "tooling/tox.toml",
     "-e",
     "lint,types,prettier,toml-lint,combined-imports-check",
   ],
@@ -231,40 +230,17 @@ commands = [
 [env.github]
 skip_install = true
 allowlist_externals = ["tox"]
-commands = [["tox", "-c", "tooling/tox.toml", "-e", "tests,ci-lint"]]
+commands = [["tox", "-e", "tests,ci-lint"]]
 
 [env.docker]
 skip_install = true
 deps = []
 allowlist_externals = ["tox"]
-commands = [
-  [
-    "tox",
-    "-c",
-    "tooling/tox.toml",
-    "-e",
-    "github,secret-detection,duplicate-code",
-  ],
-]
+commands = [["tox", "-e", "github,secret-detection,duplicate-code"]]
 
 # Formats source and runs checks.
 [env.all]
 skip_install = true
 deps = []
 allowlist_externals = ["tox"]
-commands = [
-  [
-    "tox",
-    "-c",
-    "tooling/tox.toml",
-    "-e",
-    "format",
-  ],
-  [
-    "tox",
-    "-c",
-    "tooling/tox.toml",
-    "-e",
-    "docker",
-  ],
-]
+commands = [["tox", "-e", "format"], ["tox", "-e", "docker"]]
