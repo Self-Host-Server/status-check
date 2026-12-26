@@ -1,4 +1,4 @@
-"""Run with GATUS_BINARY pointing at a real gatus binary (see the README)."""
+"""Every save here is checked by a real gatus binary (see conftest.py)."""
 
 import re, pytest
 from pathlib import Path
