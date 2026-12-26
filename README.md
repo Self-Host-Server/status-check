@@ -1,93 +1,147 @@
 # Status Check
 
+A self-hosted status page powered by [Gatus](https://github.com/TwiN/gatus), deployed via Docker Compose. Monitors HTTP, TCP, UDP, and ICMP endpoints and displays their status on a dashboard.
 
+## Prerequisites
 
-## Getting started
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/) installed on your server
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Setup
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### 1. Clone the repository
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/self-hosted-application/status-check.git
-git branch -M main
-git push -uf origin main
+```bash
+git clone <your-repo-url>
+cd status-check
 ```
 
-## Integrate with your tools
+### 2. Create your config directory
 
-* [Set up project integrations](https://gitlab.com/self-hosted-application/status-check/-/settings/integrations)
+The `config/` directory is gitignored to keep your personal endpoints private. Copy the example templates to get started:
 
-## Collaborate with your team
+```bash
+cp -r config-example/ config/
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### 3. Configure your endpoints
 
-## Test and Deploy
+The config directory supports multiple YAML files — Gatus merges them all at startup. The example templates give you a starting structure:
 
-Use the built-in continuous integration in GitLab.
+#### `config/global.yml` — UI and storage settings
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```yaml
+metrics: true
+ui:
+  title: My Status Page
+  header: My Status Page
+  logo: "https://example.com/logo.png"
+  link: https://example.com
+  dashboard-subheading: Status of different services
+  custom-css: "#social { display: none; }"
+  buttons:
+    - name: "Home"
+      link: "https://example.com"
+storage:
+  type: sqlite
+  path: /data/data.db
+```
 
-***
+| Field | Description |
+| --- | --- |
+| `ui.title` | Browser tab title |
+| `ui.header` | Dashboard heading |
+| `ui.logo` | URL to your logo image |
+| `ui.link` | Clicking the logo links here |
+| `ui.dashboard-subheading` | Subtitle shown on the dashboard |
+| `storage.path` | Path inside the container for the SQLite DB (leave as `/data/data.db`) |
 
-# Editing this README
+#### `config/core.yml` and `config/apps.yml` — Endpoint definitions
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Each endpoint block follows this structure:
 
-## Suggestions for a good README
+```yaml
+endpoints:
+  - name: My Service          # Display name on the dashboard
+    group: public             # Groups endpoints into sections
+    url: "https://example.com"
+    interval: 5m              # How often to check
+    conditions:
+      - "[STATUS] == 200"     # Assert HTTP status code
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+**Supported URL schemes:**
 
-## Name
-Choose a self-explaining name for your project.
+| Scheme | Example | Use case |
+| --- | --- | --- |
+| `https://` / `http://` | `https://example.com` | Web services |
+| `tcp://` | `tcp://192.168.1.10:8006` | TCP port checks |
+| `udp://` | `udp://vpn.example.com:51820` | UDP port checks |
+| `icmp://` | `icmp://192.168.1.100` | Ping / ICMP |
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+**Common conditions:**
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+| Condition | Description |
+| --- | --- |
+| `[STATUS] == 200` | HTTP response code equals 200 |
+| `[CONNECTED] == true` | TCP/UDP/ICMP connection succeeded |
+| `[BODY] == pat(*some text*)` | Response body matches a wildcard pattern |
+| `[RESPONSE_TIME] < 1000` | Response time under 1000ms |
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### 4. Start the service
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+docker compose up -d
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+The dashboard will be available at `http://localhost:8080`.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+To follow logs:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+docker compose logs -f
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### 5. Updating config
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Gatus watches the config directory for changes. After editing any YAML file, restart the container to apply:
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+docker compose restart gatus
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+## File Structure
 
-## License
-For open source projects, say how it is licensed.
+```text
+status-check/
+├── config/               # Your actual config (gitignored)
+│   ├── global.yml        # UI settings and storage
+│   ├── core.yml          # Core infrastructure endpoints
+│   └── apps.yml          # Application endpoints
+├── config-example/       # Example templates to copy from
+│   ├── global.yml
+│   ├── core.yml
+│   └── apps.yml
+└── docker-compose.yml    # Docker Compose service definition
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Adding More Endpoints
+
+You can split your endpoints across as many YAML files as you like inside `config/`. Gatus will load and merge all `.yml` files in the directory. For example, you could have:
+
+- `config/networking.yml` — routers, VPNs, firewalls
+- `config/databases.yml` — database hosts
+- `config/apps.yml` — web applications
+
+Each file just needs a top-level `endpoints:` key.
+
+## Stopping the Service
+
+```bash
+docker compose down
+```
+
+To also remove the stored uptime data:
+
+```bash
+docker compose down -v
+```

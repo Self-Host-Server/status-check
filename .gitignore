@@ -1,0 +1,10 @@
+.lh
+public-config/
+private-config/
+.codex
+.env
+backups/
+.venv/
+__pycache__/
+.*_cache/
+.vscode
