@@ -1,14 +1,7 @@
 """Run with GATUS_BINARY pointing at a real gatus binary (see the README)."""
 
-import os
-import re
+import re, pytest
 from pathlib import Path
-
-import pytest
-
-PASSWORD = "shelby-password"
-URL = "http://testserver"
-os.environ.update(EDITOR_PASSWORD=PASSWORD, EDITOR_URL=URL)
 
 from fastapi.testclient import TestClient
 
@@ -16,6 +9,8 @@ from status_editor import store
 from status_editor.main import app
 from status_editor.settings import Settings, get_settings
 
+PASSWORD = "shelby-password"
+URL = "http://testserver"
 PUBLIC = """\
 endpoints:
   - name: Shelby App # keep me

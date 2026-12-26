@@ -1,8 +1,6 @@
 """Ask the real Gatus binary whether a config is valid, without starting any monitoring."""
 
-import os
-import re
-import subprocess
+import os, re, subprocess
 from pathlib import Path
 
 from status_editor.yaml_files import config_files, dump, load

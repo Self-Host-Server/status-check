@@ -96,9 +96,7 @@ def delete(settings: Settings, monitor_id: str) -> None:
 def find_for_save(settings: Settings, monitor_id: str) -> Monitor:
     monitor = find(settings, monitor_id)
     if monitor is None:
-        raise SaveError(
-            "This monitor was changed or deleted after you opened it. Go back and retry."
-        )
+        raise SaveError("This monitor was changed or deleted after you opened it. Go back and retry.")
     return monitor
 
 

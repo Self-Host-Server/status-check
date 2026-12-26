@@ -1,9 +1,6 @@
 """Save changed config files: check with Gatus, back up, then replace atomically."""
 
-import os
-import shutil
-import tempfile
-import time
+import os, shutil, tempfile, time
 from datetime import datetime
 from pathlib import Path
 

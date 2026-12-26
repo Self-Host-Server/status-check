@@ -6,7 +6,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY --from=gatus /gatus /usr/local/bin/gatus
-COPY src ./src
+COPY editor/src ./src
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1
 USER 1000:1000
 EXPOSE 8000

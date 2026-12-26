@@ -26,9 +26,7 @@ basic = HTTPBasic(realm="Status editor")
 Config = Annotated[Settings, Depends(get_settings)]
 
 
-def guard(
-    request: Request, settings: Config, login: Annotated[HTTPBasicCredentials, Depends(basic)]
-) -> None:
+def guard(request: Request, settings: Config, login: Annotated[HTTPBasicCredentials, Depends(basic)]) -> None:
     password = settings.editor_password.get_secret_value().encode()
     user_ok = secrets.compare_digest(login.username.encode(), b"admin")
     password_ok = secrets.compare_digest(login.password.encode(), password)
@@ -58,9 +56,7 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
 @app.middleware("http")
-async def block_framing(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
+async def block_framing(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
     return response
@@ -72,9 +68,7 @@ def unreadable_config(request: Request, error: YAMLError) -> Response:
     return templates.TemplateResponse(request, "error.html", context, 500)
 
 
-def page(
-    request: Request, settings: Settings, template: str, status: int = 200, **context: Any
-) -> Response:
+def page(request: Request, settings: Settings, template: str, status: int = 200, **context: Any) -> Response:
     brand: dict[str, Any] = {}
     for path in config_files(settings.public_dir) + config_files(settings.private_dir):
         data = load(path)
@@ -109,9 +103,7 @@ def add(request: Request, settings: Config, fields: Submitted) -> Response:
     try:
         monitors.add(settings, fields)
     except SaveError as error:
-        return page(
-            request, settings, "form.html", 422, fields=fields, editing=False, error=str(error)
-        )
+        return page(request, settings, "form.html", 422, fields=fields, editing=False, error=str(error))
     return back_to_list("added")
 
 
@@ -128,9 +120,7 @@ def edit(request: Request, settings: Config, monitor_id: str, fields: Submitted)
     try:
         monitors.change(settings, monitor_id, fields)
     except SaveError as error:
-        return page(
-            request, settings, "form.html", 422, fields=fields, editing=True, error=str(error)
-        )
+        return page(request, settings, "form.html", 422, fields=fields, editing=True, error=str(error))
     return back_to_list("saved")
 
 
