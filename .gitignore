@@ -7,3 +7,4 @@ backups/
 .venv/
 __pycache__/
 .*_cache/
+.vscode
