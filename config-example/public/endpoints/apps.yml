@@ -12,4 +12,4 @@ endpoints:
     interval: 5m
     conditions:
       - "[STATUS] == 200"
-      - "[BODY] == pat(*<meta property=\"og:title\" content=\"Another App\"/>*)" # Check for Meta property in HTML page
+      - '[BODY] == pat(*<meta property="og:title" content="Another App"/>*)' # Check for Meta property in HTML page
