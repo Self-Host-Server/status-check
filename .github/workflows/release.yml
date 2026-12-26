@@ -94,7 +94,7 @@ jobs:
           # (cascade-merge syncs create one on nearly every dev/main push), which
           # produces duplicate category headers if rendered via its own Jinja body
           # template. Dump raw --context JSON instead and do the grouping/rendering
-          # ourselves, reusing pyproject.toml's [tool.git-cliff.git] commit_parsers
+          # ourselves, reusing tooling/cliff.toml's [git] commit_parsers
           # (the same config used for PR descriptions) as the single source of truth
           # for commit categorization.
           #
@@ -104,12 +104,12 @@ jobs:
           # limit, outage), so fall back to --offline on failure rather than losing
           # the release over an attribution lookup — gen_release_notes.py already
           # falls back to the raw git author name when GitHub data is unavailable.
-          if ! "$CLIFF" --config pyproject.toml --github-repo "${{ github.repository }}" --context \
+          if ! "$CLIFF" --config tooling/cliff.toml --github-repo "${{ github.repository }}" --context \
             "${STEPS_VERSION_OUTPUTS_BASE}..HEAD" \
             > /tmp/cliff_context.json 2>/tmp/cliff_err.txt; then
             echo "::warning::git-cliff GitHub attribution lookup failed, falling back to --offline"
             cat /tmp/cliff_err.txt
-            "$CLIFF" --config pyproject.toml --offline --context \
+            "$CLIFF" --config tooling/cliff.toml --offline --context \
               "${STEPS_VERSION_OUTPUTS_BASE}..HEAD" \
               > /tmp/cliff_context.json
           fi
