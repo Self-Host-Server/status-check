@@ -1,0 +1,69 @@
+name: Cascade Merge (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      source_branch:
+        required: true
+        type: string
+      target_branch:
+        description: A single target, or empty to sync dev into the other branches.
+        type: string
+    secrets:
+      GH_PAT:
+        required: true
+
+permissions: {}
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: cascade-${{ inputs.target_branch || 'downstream-branches' }}
+    steps:
+      - name: Merge branches
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          : "${GH_TOKEN:?Configure the GH_PAT repository secret}"
+          case "$SOURCE_BRANCH:$TARGET_BRANCH" in
+            main:dev|dev:main|dev:) ;;
+            *) echo "Unsupported branch pair" >&2; exit 1 ;;
+          esac
+
+          merge_branch() {
+            local target="$1" response title existing
+            if response=$(gh api --include --method POST "repos/$GITHUB_REPOSITORY/merges" \
+              -f base="$target" -f head="$SOURCE_BRANCH" \
+              -f commit_message="chore: cascade merge $SOURCE_BRANCH into $target"); then
+              echo "Merge completed or $target is already up to date."
+              return 0
+            fi
+
+            if grep -qE '^HTTP/[^ ]+ 409([[:space:]]|$)' <<< "$response"; then
+              title="Merge conflict: $SOURCE_BRANCH into $target"
+              existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --search "$title in:title" \
+                --json title --jq '.[].title') || return 1
+              if ! grep -Fxq "$title" <<< "$existing"; then
+                gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+                  --body "Resolve the conflict manually. Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || return 1
+              fi
+            fi
+            return 1
+          }
+
+          if [ -n "$TARGET_BRANCH" ]; then
+            merge_branch "$TARGET_BRANCH"
+            exit $?
+          fi
+
+          branches=$(gh api --paginate "repos/$GITHUB_REPOSITORY/branches?per_page=100" \
+            --jq '.[] | .name | select(. != "main" and . != "dev")')
+          failed=0
+          while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+            merge_branch "$branch" || failed=1
+          done <<< "$branches"
+          exit "$failed"
