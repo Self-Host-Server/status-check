@@ -32,4 +32,4 @@ jobs:
         env:
           TOX_CONFIG_FILE: tooling/tox.toml
           TOX_CHECK: ${{ inputs.tox_env }}
-        run: tox --workdir .tox/ci -e "$TOX_CHECK"
+        run: tox -e "$TOX_CHECK"
