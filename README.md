@@ -184,10 +184,9 @@ conda activate status
 Run these from the repo root with [tox](https://tox.wiki):
 
 ```bash
-tox                     # lint, types, tests, format and duplicate code checks
-tox -e format           # fix formatting
-tox -e all              # fix formatting, then run the checks above, the import check and a secret scan
-tox -e no-classes-check # list Python classes; not part of the commands above
+tox           # lint, types, tests, format and duplicate code checks
+tox -e format # fix formatting
+tox -e all    # fix formatting, then run the checks above, our own checks and a secret scan
 ```
 
 The settings for each tool are in `tooling/`. Tox finds its file through `TOX_CONFIG_FILE`, which `environment.yml` sets in the conda environment. If your environment is older than that setting, add it once and reactivate:
@@ -195,6 +194,8 @@ The settings for each tool are in `tooling/`. Tox finds its file through `TOX_CO
 ```bash
 make tox-config
 ```
+
+Our own checks in `tooling/scripts/` reject Python classes and `import` lines that could be combined into one.
 
 Without conda, use `tox -c tooling/tox.toml`. You also need Node.js for `npx`.
 
