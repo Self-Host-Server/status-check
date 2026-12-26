@@ -25,13 +25,14 @@ p { margin: 4px 0; overflow-wrap: anywhere; }
 .panel { max-width: 640px; margin-top: 24px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
 .actions span { margin-right: auto; }
-.button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--control); border-radius: 6px; background: none; color: var(--text); font: 600 14px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--control); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .button:hover { background: var(--border); }
 .primary { background: var(--text); border-color: var(--text); color: var(--bg); }
 .primary:hover { background: #cbd5e1; }
 .danger { border-color: #b91c1c; color: var(--danger); }
 .danger:hover { background: #450a0a; }
 :focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+legend { padding: 0; }
 label, legend { display: block; font-size: 14px; font-weight: 600; }
 .panel > label, fieldset, .pair { margin-top: 20px; }
 .panel > label:first-child { margin-top: 0; }
@@ -40,7 +41,7 @@ textarea, code { font-family: ui-monospace, monospace; font-size: 14px; }
 ::placeholder { color: var(--muted); }
 fieldset { border: 0; margin-inline: 0; padding: 0; display: flex; gap: 24px; }
 fieldset label { display: flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 400; }
-input[type="radio"] { width: 18px; height: 18px; accent-color: #60a5fa; }
+input[type="radio"] { margin: 0; width: 18px; height: 18px; accent-color: #60a5fa; }
 .pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .notice { margin: 16px 0; padding: 12px 16px; border: 1px solid #15803d; border-radius: 8px; color: #86efac; }
 .error { border-color: #b91c1c; color: var(--danger); }
