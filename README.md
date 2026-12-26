@@ -163,17 +163,31 @@ status-check/
 ├── config-example/         # Example templates to copy from
 ├── editor/                 # The web editor (FastAPI)
 ├── tooling/                # Settings for each development tool, one file each
+│   └── scripts/            # Our own code checks, run by tox
+├── docs/                   # Design notes
+├── .github/                # GitHub checks, releases and branch syncing
+├── .env.example            # Template for .env
+├── environment.yml         # Conda environment for development
+├── Makefile                # Shortcuts for the conda environment
 └── compose.yml
 ```
 
 ## Developing the editor
 
+You need conda, Docker and [uv](https://docs.astral.sh/uv/getting-started/installation/). With `conda_name` set in `.env`, create the environment and activate it by that name:
+
+```bash
+make conda
+conda activate status
+```
+
 Run these from the repo root with [tox](https://tox.wiki):
 
 ```bash
-tox           # lint, types, tests and format checks
-tox -e format # fix formatting
-tox -e all    # fix formatting, then run every check and the secret scan
+tox                     # lint, types, tests, format and duplicate code checks
+tox -e format           # fix formatting
+tox -e all              # fix formatting, then run the checks above, the import check and a secret scan
+tox -e no-classes-check # list Python classes; not part of the commands above
 ```
 
 The settings for each tool are in `tooling/`. Tox finds its file through `TOX_CONFIG_FILE`, which `environment.yml` sets in the conda environment. If your environment is older than that setting, add it once and reactivate:
@@ -182,9 +196,25 @@ The settings for each tool are in `tooling/`. Tox finds its file through `TOX_CO
 make tox-config
 ```
 
-Without conda, use `tox -c tooling/tox.toml`.
+Without conda, use `tox -c tooling/tox.toml`. You also need Node.js for `npx`.
 
 The tests use a real `gatus` binary. The first run copies it out of the Docker image into `.gatus_cache/`; delete that folder to pick up a newer Gatus.
+
+## GitHub automation
+
+Every pull request, and every push to `main` or `dev`, runs the tests, lint, duplicate code, secret and workflow security checks.
+
+| When                     | What happens                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| A pull request is opened | Its description, labels and assignees are filled in                                                      |
+| Push to `main`           | A new version is released if anything changed, and `main` is merged into `dev`                           |
+| Push to `dev`            | `dev` is merged into every other branch except `main`                                                    |
+| Sundays at 05:00 UTC     | `dev` is merged into `main`                                                                              |
+| Weekly                   | Dependabot opens pull requests against `dev` for outdated GitHub Actions and `requirements.txt` packages |
+
+A merge conflict opens an issue instead. The merges need a `GH_PAT` repository secret: a token that can write to this repository's contents and issues.
+
+Release versions follow the commit messages: `feat:` raises the minor version, `!` or `BREAKING CHANGE:` the major version, and anything else the patch version.
 
 ## Stopping the Service
 
