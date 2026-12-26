@@ -53,14 +53,14 @@ storage:
   path: /data/data.db
 ```
 
-| Field | Description |
-| --- | --- |
-| `ui.title` | Browser tab title |
-| `ui.header` | Dashboard heading |
-| `ui.logo` | URL to your logo image |
-| `ui.link` | Clicking the logo links here |
-| `ui.dashboard-subheading` | Subtitle shown on the dashboard |
-| `storage.path` | Path inside the container for the SQLite DB (leave as `/data/data.db`) |
+| Field                     | Description                                                            |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `ui.title`                | Browser tab title                                                      |
+| `ui.header`               | Dashboard heading                                                      |
+| `ui.logo`                 | URL to your logo image                                                 |
+| `ui.link`                 | Clicking the logo links here                                           |
+| `ui.dashboard-subheading` | Subtitle shown on the dashboard                                        |
+| `storage.path`            | Path inside the container for the SQLite DB (leave as `/data/data.db`) |
 
 #### Endpoint definitions
 
@@ -70,31 +70,31 @@ Each endpoint block follows this structure:
 
 ```yaml
 endpoints:
-  - name: My Service          # Display name on the dashboard
-    group: public             # Groups endpoints into sections
+  - name: My Service # Display name on the dashboard
+    group: public # Groups endpoints into sections
     url: "https://example.com"
-    interval: 5m              # How often to check
+    interval: 5m # How often to check
     conditions:
-      - "[STATUS] == 200"     # Assert HTTP status code
+      - "[STATUS] == 200" # Assert HTTP status code
 ```
 
 **Supported URL schemes:**
 
-| Scheme | Example | Use case |
-| --- | --- | --- |
-| `https://` / `http://` | `https://example.com` | Web services |
-| `tcp://` | `tcp://192.168.1.10:8006` | TCP port checks |
-| `udp://` | `udp://vpn.example.com:51820` | UDP port checks |
-| `icmp://` | `icmp://192.168.1.100` | Ping / ICMP |
+| Scheme                 | Example                       | Use case        |
+| ---------------------- | ----------------------------- | --------------- |
+| `https://` / `http://` | `https://example.com`         | Web services    |
+| `tcp://`               | `tcp://192.168.1.10:8006`     | TCP port checks |
+| `udp://`               | `udp://vpn.example.com:51820` | UDP port checks |
+| `icmp://`              | `icmp://192.168.1.100`        | Ping / ICMP     |
 
 **Common conditions:**
 
-| Condition | Description |
-| --- | --- |
-| `[STATUS] == 200` | HTTP response code equals 200 |
-| `[CONNECTED] == true` | TCP/UDP/ICMP connection succeeded |
+| Condition                    | Description                              |
+| ---------------------------- | ---------------------------------------- |
+| `[STATUS] == 200`            | HTTP response code equals 200            |
+| `[CONNECTED] == true`        | TCP/UDP/ICMP connection succeeded        |
 | `[BODY] == pat(*some text*)` | Response body matches a wildcard pattern |
-| `[RESPONSE_TIME] < 1000` | Response time under 1000ms |
+| `[RESPONSE_TIME] < 1000`     | Response time under 1000ms               |
 
 ### 4. Start the service
 
@@ -102,11 +102,11 @@ endpoints:
 docker compose up -d --build
 ```
 
-| Service | Address |
-| --- | --- |
-| Public dashboard | `http://localhost:8080` |
+| Service           | Address                 |
+| ----------------- | ----------------------- |
+| Public dashboard  | `http://localhost:8080` |
 | Private dashboard | `http://localhost:8081` |
-| Editor | `http://localhost:8082` |
+| Editor            | `http://localhost:8082` |
 
 Log in to the editor as `admin` with your `EDITOR_PASSWORD`. Saving only works from the exact address in `EDITOR_URL`. Put the editor behind an HTTPS reverse proxy; do not expose port 8082 to the internet directly.
 
@@ -162,6 +162,7 @@ status-check/
 ├── backups/                # gitignored: files as they were before each save
 ├── config-example/         # Example templates to copy from
 ├── editor/                 # The web editor (FastAPI)
+├── pyproject.toml          # Dependencies and tool settings
 └── compose.yml
 ```
 
@@ -170,11 +171,15 @@ status-check/
 The tests use a real `gatus` binary, copied out of the image:
 
 ```bash
-cd editor
 id=$(docker create twinproduction/gatus:latest)
 docker cp "$id":/gatus /tmp/gatus && docker rm "$id"
-GATUS_BINARY=/tmp/gatus uv run pytest
-uv run ruff check . && uv run mypy
+```
+
+Everything is configured in `pyproject.toml` and runs through [tox](https://tox.wiki):
+
+```bash
+GATUS_BINARY=/tmp/gatus uvx tox         # lint, types, tests and format checks
+uvx tox -e format                       # fix formatting
 ```
 
 ## Stopping the Service
