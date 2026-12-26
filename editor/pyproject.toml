@@ -1,0 +1,23 @@
+[project]
+name = "status-editor"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["fastapi", "jinja2", "pydantic-settings", "python-multipart", "ruamel.yaml", "uvicorn"]
+
+[dependency-groups]
+dev = ["httpx", "mypy", "pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+files = ["src"]
+
+[tool.ruff]
+line-length = 100
