@@ -162,25 +162,29 @@ status-check/
 ├── backups/                # gitignored: files as they were before each save
 ├── config-example/         # Example templates to copy from
 ├── editor/                 # The web editor (FastAPI)
-├── tooling/                # Dependencies, linters, tests and formatters, one file each
+├── tooling/                # Settings for each development tool, one file each
 └── compose.yml
 ```
 
 ## Developing the editor
 
-The tests use a real `gatus` binary, copied out of the image:
+Run these from the repo root with [tox](https://tox.wiki):
 
 ```bash
-id=$(docker create twinproduction/gatus:latest)
-docker cp "$id":/gatus /tmp/gatus && docker rm "$id"
+tox           # lint, types, tests and format checks
+tox -e format # fix formatting
+tox -e all    # fix formatting, then run every check and the secret scan
 ```
 
-Every tool has its own file in `tooling/`, and all of them run through [tox](https://tox.wiki):
+The settings for each tool are in `tooling/`. Tox finds its file through `TOX_CONFIG_FILE`, which `environment.yml` sets in the conda environment. If your environment is older than that setting, add it once and reactivate:
 
 ```bash
-GATUS_BINARY=/tmp/gatus uvx tox -c tooling/tox.toml  # lint, types, tests and format checks
-uvx tox -c tooling/tox.toml -e format              # fix formatting
+make tox-config
 ```
+
+Without conda, use `tox -c tooling/tox.toml`.
+
+The tests use a real `gatus` binary. The first run copies it out of the Docker image into `.gatus_cache/`; delete that folder to pick up a newer Gatus.
 
 ## Stopping the Service
 
