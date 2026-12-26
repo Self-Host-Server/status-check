@@ -1,0 +1,25 @@
+name: Tests
+
+# jscpd:ignore-start
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+# jscpd:ignore-end
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: $/.github/workflows/tox-check-reusable.yml
+    with:
+      tox_env: tests
+  lint:
+    uses: $/.github/workflows/tox-check-reusable.yml
+    with:
+      tox_env: ci-lint
