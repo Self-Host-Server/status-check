@@ -33,11 +33,11 @@ public-config/
 private-config/         # private dashboard settings and monitors
 ```
 
-| Container | Mounts |
-| --- | --- |
-| `gatus-public` | `./public-config` → `/public-config` (unchanged) |
+| Container       | Mounts                                                                                             |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| `gatus-public`  | `./public-config` → `/public-config` (unchanged)                                                   |
 | `gatus-private` | `./public-config/endpoints` → `/gatus-config/public`, `./private-config` → `/gatus-config/private` |
-| `editor` | `./public-config`, `./private-config` (read-write), `./backups` |
+| `editor`        | `./public-config`, `./private-config` (read-write), `./backups`                                    |
 
 Data volumes do not change, so existing history is kept.
 
@@ -46,13 +46,13 @@ Data volumes do not change, so existing history is kept.
 A FastAPI app with server-rendered HTML in `editor/`, on port `8082`. No database: the
 YAML files are the only source of truth.
 
-| File in `editor/src/status_editor/` | Job |
-| --- | --- |
-| `settings.py` | Read settings from the environment |
-| `monitors.py` | List, add, edit, delete and move monitors in the YAML files |
-| `precheck.py` | Ask the Gatus binary whether a staged config is valid |
-| `main.py` | Routes, login and form handling |
-| `templates/`, `static/` | Pages styled like the dashboard |
+| File in `editor/src/status_editor/` | Job                                                         |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `settings.py`                       | Read settings from the environment                          |
+| `monitors.py`                       | List, add, edit, delete and move monitors in the YAML files |
+| `precheck.py`                       | Ask the Gatus binary whether a staged config is valid       |
+| `main.py`                           | Routes, login and form handling                             |
+| `templates/`, `static/`             | Pages styled like the dashboard                             |
 
 `ruamel.yaml` does the YAML editing because it keeps comments and unknown settings.
 

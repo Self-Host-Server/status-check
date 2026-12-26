@@ -8,3 +8,7 @@ dependencies:
   - gh
   - pip:
       - -r requirements.txt
+
+# Lets plain `tox` find its settings outside the repo root
+variables:
+  TOX_CONFIG_FILE: tooling/tox.toml

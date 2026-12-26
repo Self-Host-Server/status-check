@@ -1,0 +1,14 @@
+metrics: true
+ui:
+  title: My Private Status Page
+  header: My Private Status Page
+  logo: "https://example.com/logo.png"
+  link: https://example.com
+  dashboard-subheading: Status of different services
+  custom-css: "#social { display: none; }"
+  buttons:
+    - name: "Edit"
+      link: "https://status-edit.example.com"
+storage:
+  type: sqlite
+  path: /data/data.db

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Edit monitors{% endblock %}</title>
+  {% if brand and brand.logo %}<link rel="icon" href="{{ brand.logo }}">{% endif %}
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">
+      {% if brand and brand.logo %}<img src="{{ brand.logo }}" alt="" width="48" height="48">{% endif %}
+      <span><strong>{{ brand.header if brand and brand.header else "Status" }}</strong><small>Monitor editor</small></span>
+    </a>
+  </header>
+  <main>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% block main %}{% endblock %}
+  </main>
+</body>
+</html>

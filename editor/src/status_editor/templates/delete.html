@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ fields.name }}{% endblock %}
+{% block main %}
+<h1>Delete {{ fields.name }}?</h1>
+<form method="post" class="panel">
+  <p>Gatus stops checking {{ fields.url }} and removes its history.</p>
+  <div class="actions"><button class="button danger">Delete monitor</button><a class="button" href="/">Cancel</a></div>
+</form>
+{% endblock %}
