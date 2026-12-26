@@ -228,7 +228,7 @@ commands = [
   [
     "tox",
     "-e",
-    "lint,types,prettier,toml-lint,combined-imports-check",
+    "lint,types,prettier,toml-lint,combined-imports-check,no-classes-check",
   ],
 ]
 
