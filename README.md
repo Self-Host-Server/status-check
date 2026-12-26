@@ -162,7 +162,7 @@ status-check/
 ├── backups/                # gitignored: files as they were before each save
 ├── config-example/         # Example templates to copy from
 ├── editor/                 # The web editor (FastAPI)
-└── docker-compose.yml
+└── compose.yml
 ```
 
 ## Developing the editor
