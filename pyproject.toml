@@ -1,0 +1,276 @@
+# =============================================================================
+# PROJECT — The web editor in editor/
+# =============================================================================
+
+[project]
+name = "status-editor"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "jinja2",
+  "pydantic-settings",
+  "python-multipart",
+  "ruamel.yaml",
+  "uvicorn",
+]
+
+[dependency-groups]
+dev = ["httpx", "mypy", "pytest"]
+
+[tool.uv]
+package = false
+
+# =============================================================================
+# PYTEST & MYPY
+# =============================================================================
+
+[tool.pytest.ini_options]
+pythonpath = ["editor/src"]
+testpaths = ["editor/tests"]
+
+[tool.mypy]
+strict = true
+mypy_path = "editor/src"
+files = ["editor/src"]
+
+# =============================================================================
+# GIT-CLIFF — PR description generator
+# =============================================================================
+
+[tool.git-cliff.changelog]
+header = ""
+body = """
+## Summary
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}
+- {{ commit.message | upper_first }}
+{%- endfor %}
+{% endfor %}
+
+## Test plan
+
+- [ ] Review the changes above
+- [ ] Existing tests pass
+"""
+trim = true
+
+[tool.git-cliff.git]
+conventional_commits = true
+filter_unconventional = false
+commit_parsers = [
+  { message = "^feat", group = "✨ Features" },
+  { message = "^fix", group = "🐛 Bug Fixes" },
+  { message = "^docs", group = "📚 Documentation" },
+  { message = "^refactor", group = "♻️ Refactoring" },
+  { message = "^test", group = "🧪 Tests" },
+  { message = "^perf", group = "⚡ Performance" },
+  { message = "^chore", group = "🔧 Chores" },
+  { message = "^lint", group = "🔧 Chores" },
+  { message = ".*", group = "📝 Changes" },
+]
+
+# =============================================================================
+# RUFF — Python linter & formatter
+# =============================================================================
+
+[tool.ruff]
+line-length = 180
+exclude = ["__pycache__", "venv", ".tox", ".venv", "tests.py", "env"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+ignore = ["E203", "E501", "E701", "E401", "B008"]
+
+# =============================================================================
+# TOX — Test & task runner
+# =============================================================================
+
+# Default envs run when you type `tox` with no arguments
+[tool.tox]
+env_list = ["lint", "types", "tests", "prettier", "toml-lint", "duplicate-code"]
+work_dir = "/tmp/.tox"
+
+# Shared base config inherited by all envs
+[tool.tox.env_run_base]
+# GATUS_BINARY: the tests check configs with a real gatus binary (see README)
+pass_env = ["PATH", "GATUS_BINARY"]
+set_env = { VIRTUALENV_OVERRIDE_APP_DATA = "{work_dir}/.virtualenv", PRETTIER_GLOB = "**/*.{css,js,html,json,yml,yaml,md}" }
+
+# --- Linting ----------------------------------------------------------------
+
+[tool.tox.env.lint]
+skip_install = true
+base_python = "python3"
+deps = ["ruff"]
+commands = [["ruff", "check", "--no-cache", "."]]
+
+[tool.tox.env."combined-imports-check"]
+skip_install = true
+deps = []
+commands = [["python3", "scripts/combined_imports_check.py"]]
+
+[tool.tox.env.types]
+skip_install = true
+allowlist_externals = ["uv"]
+commands = [["uv", "run", "--frozen", "mypy"]]
+
+# --- Formatting -------------------------------------------------------------
+
+[tool.tox.env.format]
+skip_install = true
+deps = ["ruff"]
+allowlist_externals = ["npx"]
+commands = [
+  [
+    "python3",
+    "scripts/combined_imports_check.py",
+    "--fix",
+  ],
+  [
+    "ruff",
+    "format",
+    "--no-cache",
+    "--verbose",
+    ".",
+  ],
+  [
+    "ruff",
+    "check",
+    "--no-cache",
+    "--fix",
+    "--verbose",
+    ".",
+  ],
+  [
+    "npx",
+    "--yes",
+    "prettier@3",
+    "--write",
+    "--log-level",
+    "log",
+    "{env:PRETTIER_GLOB}",
+  ],
+  [
+    "npx",
+    "--yes",
+    "@taplo/cli",
+    "fmt",
+    "--no-auto-config",
+    "pyproject.toml",
+  ],
+]
+
+[tool.tox.env.prettier]
+skip_install = true
+allowlist_externals = ["npx"]
+commands = [["npx", "--yes", "prettier@3", "--check", "{env:PRETTIER_GLOB}"]]
+
+[tool.tox.env."toml-lint"]
+skip_install = true
+allowlist_externals = ["npx"]
+commands = [
+  [
+    "npx",
+    "--yes",
+    "@taplo/cli",
+    "fmt",
+    "--check",
+    "--no-auto-config",
+    "pyproject.toml",
+  ],
+  [
+    "npx",
+    "--yes",
+    "@taplo/cli",
+    "lint",
+    "--no-auto-config",
+    "pyproject.toml",
+  ],
+]
+
+# --- Duplication --------------------------------------------------------
+
+[tool.tox.env."duplicate-code"]
+skip_install = true
+allowlist_externals = ["npx"]
+commands = [["npx", "--yes", "jscpd@5.4.3", "."]]
+
+# --- Security -----------------------------------------------------------
+
+[tool.tox.env."secret-detection"]
+skip_install = true
+allowlist_externals = ["docker"]
+commands = [
+  [
+    "docker",
+    "run",
+    "--rm",
+    "-v",
+    "{toxinidir}:/repo",
+    "trufflesecurity/trufflehog:latest",
+    "git",
+    "file:///repo",
+    "--results=verified,unverified,unknown",
+    "--fail",
+  ],
+]
+
+[tool.tox.env.gitleaks]
+skip_install = true
+allowlist_externals = ["docker"]
+commands = [
+  [
+    "docker",
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "-v",
+    "{tox_root}:/repo:ro",
+    "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
+    "git",
+    "/repo",
+    "--redact",
+    "--no-banner",
+    "--log-opts=--all",
+  ],
+]
+
+# --- Aggregate (CI) ---------------------------------------------------------
+
+[tool.tox.env.tests]
+skip_install = true
+allowlist_externals = ["uv"]
+commands = [["uv", "run", "--frozen", "pytest"]]
+
+[tool.tox.env."ci-lint"]
+skip_install = true
+deps = []
+allowlist_externals = ["tox"]
+commands = [
+  [
+    "tox",
+    "-e",
+    "lint,types,prettier,toml-lint,combined-imports-check",
+  ],
+]
+
+[tool.tox.env.github]
+skip_install = true
+allowlist_externals = ["tox"]
+commands = [["tox", "-e", "tests,ci-lint"]]
+
+[tool.tox.env.docker]
+skip_install = true
+deps = []
+allowlist_externals = ["tox"]
+commands = [["tox", "-e", "github,secret-detection,duplicate-code"]]
+
+# Formats source and runs checks.
+[tool.tox.env.all]
+skip_install = true
+deps = []
+allowlist_externals = ["tox"]
+commands = [["tox", "-e", "format"], ["tox", "-e", "docker"]]
