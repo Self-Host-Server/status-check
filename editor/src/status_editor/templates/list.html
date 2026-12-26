@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="heading">
+  <div><h1>Monitors</h1><p>Changes go live within about 30 seconds.</p></div>
+  <a class="button primary" href="/add">Add monitor</a>
+</div>
+{% if message %}<p class="notice" role="status">{{ message }} It goes live within about 30 seconds.</p>{% endif %}
+{% for visibility, note in [("public", "Shown on the public and private dashboards"), ("private", "Shown on the private dashboard only")] %}
+<section aria-labelledby="{{ visibility }}">
+  <h2 id="{{ visibility }}">{{ visibility | capitalize }}</h2>
+  <p>{{ note }}</p>
+  <ul class="cards">
+    {% for monitor in monitors if monitor.fields.visibility == visibility %}
+    <li>
+      <h3>{{ monitor.fields.name }}</h3>
+      <p>{{ monitor.fields.group }} &bull; {{ monitor.fields.url }}</p>
+      <div class="actions">
+        <span>{% if monitor.fields.interval %}Every {{ monitor.fields.interval }}{% endif %}</span>
+        <a class="button" href="/monitors/{{ monitor.id }}/edit" aria-label="Edit {{ monitor.fields.name }}">Edit</a>
+        <a class="button danger" href="/monitors/{{ monitor.id }}/delete" aria-label="Delete {{ monitor.fields.name }}">Delete</a>
+      </div>
+    </li>
+    {% else %}
+    <li>No {{ visibility }} monitors yet.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}
