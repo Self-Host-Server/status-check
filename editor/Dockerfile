@@ -3,7 +3,7 @@ FROM docker.io/twinproduction/gatus:latest AS gatus
 FROM docker.io/library/python:3.14-slim
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /app
-COPY pyproject.toml uv.lock ./
+COPY tooling/pyproject.toml tooling/uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY --from=gatus /gatus /usr/local/bin/gatus
 COPY editor/src ./src

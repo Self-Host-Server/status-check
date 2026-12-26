@@ -162,7 +162,7 @@ status-check/
 ├── backups/                # gitignored: files as they were before each save
 ├── config-example/         # Example templates to copy from
 ├── editor/                 # The web editor (FastAPI)
-├── pyproject.toml          # Dependencies and tool settings
+├── tooling/                # Dependencies, linters, tests and formatters, one file each
 └── compose.yml
 ```
 
@@ -175,11 +175,11 @@ id=$(docker create twinproduction/gatus:latest)
 docker cp "$id":/gatus /tmp/gatus && docker rm "$id"
 ```
 
-Everything is configured in `pyproject.toml` and runs through [tox](https://tox.wiki):
+Every tool has its own file in `tooling/`, and all of them run through [tox](https://tox.wiki):
 
 ```bash
-GATUS_BINARY=/tmp/gatus uvx tox         # lint, types, tests and format checks
-uvx tox -e format                       # fix formatting
+GATUS_BINARY=/tmp/gatus uvx tox -c tooling/tox.toml  # lint, types, tests and format checks
+uvx tox -c tooling/tox.toml -e format              # fix formatting
 ```
 
 ## Stopping the Service

@@ -1,6 +1,0 @@
-# Prettier breaks Jinja templates
-editor/src/status_editor/templates/
-public-config/
-private-config/
-backups/
-.venv/
