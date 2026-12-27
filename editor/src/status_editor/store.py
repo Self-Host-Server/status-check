@@ -42,7 +42,7 @@ def check(settings: Settings, changes: dict[Path, str]) -> str | None:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(changes[path] if path in changes else path.read_text())
             staged.mkdir(exist_ok=True)
-            if error := precheck(staged, settings.gatus_binary):
+            if error := precheck(staged, settings):
                 return f"Gatus rejected this for the {view} dashboard: {error}"
     return None
 
