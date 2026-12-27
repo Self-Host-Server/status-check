@@ -15,18 +15,15 @@ git clone <your-repo-url>
 cd status-check
 ```
 
-### 2. Create your config directories
-
-`public-config/`, `private-config/` and `.env` are gitignored to keep your endpoints and password private. Copy the examples to get started:
+### 2. Run the setup script
 
 ```bash
-cp -r config-example/public public-config
-cp -r config-example/private private-config
-mkdir backups
-cp .env.example .env
+./setup.sh
 ```
 
-Fill in `.env`. The editor will not start without a password of at least 12 characters. `EDITOR_UID` and `EDITOR_GID` must own the two config directories and `backups/`.
+It asks for the editor's address, creates a strong editor password, and writes everything to `.env`. It also creates `public-config/`, `private-config/` and `backups/`. If you use [Authentik](#logging-in-with-authentik), it asks for those details too.
+
+You can run it again to change an answer. Your monitors are kept.
 
 ### 3. Configure your endpoints
 
@@ -34,7 +31,7 @@ Gatus merges every YAML file in a directory. Endpoints can be spread over severa
 
 #### `global.yml` — UI and storage settings
 
-Each dashboard has its own. The "Edit" button belongs in `private-config/global.yml` only.
+Each dashboard has its own.
 
 ```yaml
 metrics: true
@@ -138,40 +135,25 @@ docker compose up -d
 
 One Authentik login can lock both the editor and the private dashboard. The public dashboard stays open.
 
-1. In Authentik, create an application with the slug `status` and an **OAuth2/OpenID** provider:
-   - Client type: confidential
-   - Grant type: authorization code
-   - Signing key: choose one, such as the self-signed certificate. Gatus rejects logins without it.
-   - Redirect URIs (strict, type authorization):
-     - `https://status-edit.example.com/callback`
-     - `https://status-private.example.com/authorization-code/callback`
-2. On the application, bind the users or group you want to allow. Without a binding, everyone with an Authentik account can edit your monitors.
-3. Copy the client ID and secret into `.env` with the issuer, `https://auth.example.com/application/o/status/`.
-4. Add the `security` section from `config-example/private/global.yml` to `private-config/global.yml`, with your private dashboard's address. Copy its `custom-css` too if you want an orange "Login with Authentik" button instead of "Login with OIDC".
-5. Run `docker compose up -d --build`.
+1. Run `./setup.sh` and enter your Authentik address. It shows the exact settings to use in Authentik, then waits.
+2. Create the application in Authentik with those settings, and bind the users or group you want to allow. Without a binding, everyone with an Authentik account can edit your monitors.
+3. Paste the client ID and secret into the script.
+4. Run `docker compose up -d --build`.
+
+For an orange "Login with Authentik" button instead of "Login with OIDC", copy `custom-css` from `config-example/private/global.yml` into your own. New installs already have it.
 
 Logins last 8 hours, so removing someone in Authentik can take that long to lock them out. Restart both services to do it at once: `docker compose restart editor gatus-private`.
 
-**If Authentik is down:** open `/password` on the editor and log in as `admin` with `EDITOR_PASSWORD`. The private dashboard has no backup login. It keeps running, but if it restarts or its config changes it stops checking monitors until Authentik is back. To run it without Authentik, remove the `security` section.
+**If Authentik is down:** open `/password` on the editor and log in as `admin` with `EDITOR_PASSWORD`. The private dashboard has no backup login. It keeps running, but if it restarts or its config changes it stops checking monitors until Authentik is back. To run it without Authentik, delete `private-config/authentik.yml`.
 
 Even with a login, Gatus leaves its badges, charts and uptime numbers open to anyone who knows a monitor's name and group.
 
 ## Upgrading from the version without an editor
 
-Take a snapshot of the container first. Then, in the project directory:
-
-```bash
-mkdir -p public-config/endpoints backups
-mv public-config/apps.yml public-config/endpoints/
-cp .env.example .env
-id -u; id -g
-```
-
-1. Fill in `.env`, using the two numbers printed above for `EDITOR_UID` and `EDITOR_GID`.
-2. Make sure that user owns the files: `chown -R <uid>:<gid> public-config private-config backups`.
-3. Add an "Edit" button under `ui.buttons` in the private config, as in `config-example/private/global.yml`.
-4. Run `docker compose up -d --build`.
-5. Point your reverse proxy at port 8082 for the address in `EDITOR_URL`.
+1. Take a snapshot of the container.
+2. Run `./setup.sh`. It moves your public monitors to their new folder and adds an "Edit" button to the private dashboard.
+3. Run `docker compose up -d --build`.
+4. Point your reverse proxy at port 8082 for the editor's address.
 
 Existing history is kept.
 
@@ -190,7 +172,8 @@ status-check/
 │   └── scripts/            # Our own code checks, run by tox
 ├── docs/                   # Design notes
 ├── .github/                # GitHub checks, releases and branch syncing
-├── .env.example            # Template for .env
+├── setup.sh                # Creates .env and the config folders
+├── .env.example            # What setup.sh puts in .env
 ├── environment.yml         # Conda environment for development
 ├── Makefile                # Shortcuts for the conda environment
 └── compose.yml
@@ -198,7 +181,7 @@ status-check/
 
 ## Developing the editor
 
-You need conda, Docker and [uv](https://docs.astral.sh/uv/getting-started/installation/). With `conda_name` set in `.env`, create the environment and activate it by that name:
+You need conda, Docker and [uv](https://docs.astral.sh/uv/getting-started/installation/). Create the environment and activate it. It is called `status` unless you set `conda_name` in `.env`:
 
 ```bash
 make conda
