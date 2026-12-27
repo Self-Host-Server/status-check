@@ -3,6 +3,7 @@
 import re, subprocess
 from pathlib import Path
 
+from status_editor.settings import Settings
 from status_editor.yaml_files import config_files, dump, load
 
 # Gatus validates the whole config, then opens storage, then starts monitoring. A storage
@@ -13,7 +14,7 @@ STORAGE = "storage:\n  type: sqlite\n  path: /nonexistent/precheck.db\n"
 PASSED = "unable to open database file"
 
 
-def precheck(config_dir: Path, gatus_binary: str) -> str | None:
+def precheck(config_dir: Path, settings: Settings) -> str | None:
     """Return Gatus's error, or None if valid. Modifies config_dir: pass a temporary copy."""
     for path in config_files(config_dir):
         data = load(path)
@@ -25,8 +26,9 @@ def precheck(config_dir: Path, gatus_binary: str) -> str | None:
 
     try:
         result = subprocess.run(
-            [gatus_binary],
-            env={"GATUS_CONFIG_PATH": str(config_dir)},  # none of the editor's own secrets
+            [settings.gatus_binary],
+            # EDITOR_URL is for the Edit button. None of the editor's secrets are passed on.
+            env={"GATUS_CONFIG_PATH": str(config_dir), "EDITOR_URL": settings.editor_url},
             capture_output=True,
             text=True,
             timeout=10,
