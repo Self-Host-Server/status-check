@@ -28,6 +28,7 @@ def test_password_only(tmp_path):
     assert len(env["EDITOR_PASSWORD"]) == 24
     assert "AUTHENTIK_URL" not in env
     assert names(tmp_path / "private-config") == {"apps.yml", "editor-button.yml", "global.yml"}
+    assert "editor-button.yml" in names(tmp_path / "public-config")
     assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
     assert precheck(tmp_path / "private-config", get_settings()) is None
     assert precheck(tmp_path / "public-config", get_settings()) is None
@@ -42,7 +43,27 @@ def test_authentik_then_running_again_changes_nothing(tmp_path):
     assert first["PRIVATE_URL"] == "https://private.example.com"
     assert first["OIDC_CLIENT_SECRET"] == "se$cret"
     assert "oidc" in load(tmp_path / "private-config/authentik.yml")["security"]
+    assert "Login with Authentik" in load(tmp_path / "private-config/login-button.yml")["ui"]["custom-css"]
+    assert precheck(tmp_path / "private-config", get_settings()) is None
     assert run(tmp_path, "", "", "", "", "", "") == first
+
+
+def test_login_button_replaces_only_the_old_example_css(tmp_path):
+    answers = ("edit.example.com", "auth.example.com", "", "private.example.com", "id", "secret")
+    config = tmp_path / "private-config/global.yml"
+    config.parent.mkdir()
+    own = 'ui:\n  custom-css: "body { color: red; }"\n'
+    config.write_text(own)
+    run(tmp_path, *answers)
+    assert config.read_text() == own
+    assert names(config.parent) == {"authentik.yml", "editor-button.yml", "global.yml"}
+
+    monitors = "endpoints:\n  - name: a\n    url: https://example.com\n    conditions: ['[STATUS] == 200']\n"
+    config.write_text('ui:\n  title: Mine\n  custom-css: "#social { display: none; }"\n  header: Mine\n' + monitors)
+    run(tmp_path, *answers)
+    assert config.read_text() == "ui:\n  title: Mine\n  header: Mine\n" + monitors
+    assert "login-button.yml" in names(config.parent)
+    assert precheck(config.parent, get_settings()) is None
 
 
 def test_upgrade_keeps_existing_config(tmp_path):
@@ -52,5 +73,5 @@ def test_upgrade_keeps_existing_config(tmp_path):
     (tmp_path / "private-config/config.yml").write_text('ui:\n  buttons:\n    - name: "Edit"\n      link: https://a.example.com\n')
     (tmp_path / ".env").write_text("conda_name=status\n")
     assert run(tmp_path, "edit.example.com", "")["conda_name"] == "status"
-    assert names(tmp_path / "public-config") == {"endpoints/apps.yml"}
+    assert names(tmp_path / "public-config") == {"editor-button.yml", "endpoints/apps.yml"}
     assert names(tmp_path / "private-config") == {"config.yml"}

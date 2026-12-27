@@ -122,8 +122,8 @@ Limits:
 5. It should sit behind Zoraxy for HTTPS. Authentik in front is optional.
 6. The container runs as `EDITOR_UID:EDITOR_GID`, which must own the config folders.
 
-The "Edit" button is a `ui.buttons` entry in the private config. The public config does
-not get one.
+The "Edit" button is a `ui.buttons` entry in both the public and private configs. The
+editor has its own login, so the public button only leads to that.
 
 ## Tests
 
@@ -146,7 +146,7 @@ The README will give exact commands for:
 1. Taking a Proxmox snapshot.
 2. Moving `apps.yml` into `public-config/endpoints/`.
 3. Setting the values in `.env`.
-4. Adding the "Edit" button to the private config.
+4. Adding the "Edit" button to both configs.
 5. Starting the new stack and adding the Zoraxy rule.
 
 The README's outdated `config/` instructions will be corrected at the same time.
