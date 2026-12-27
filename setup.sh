@@ -89,9 +89,23 @@ if [ -f public-config/apps.yml ] && [ ! -f public-config/endpoints/apps.yml ]; t
 fi
 [ -n "$(find public-config -name '*.y*ml')" ] || cp -R config-example/public/. public-config/
 [ -n "$(find private-config -name '*.y*ml')" ] || cp -R config-example/private/. private-config/
-grep -rqiE "name: *[\"']?edit[\"']? *\$" private-config || cp config-example/editor-button.yml private-config/
+for folder in public-config private-config; do
+    grep -rqiE "name: *[\"']?edit[\"']? *\$" "$folder" || cp config-example/editor-button.yml "$folder/"
+done
 if [ -n "$(value AUTHENTIK_URL)" ] && ! grep -rq '^security:' private-config; then
     cp config-example/authentik.yml private-config/
+fi
+# login-button.yml also has the old example's custom-css, and Gatus refuses to start if it is set twice.
+old_css="^ *custom-css: *[\"']#social { display: none; }[\"'] *\$"
+if [ -n "$(value AUTHENTIK_URL)" ]; then
+    grep -rl "$old_css" private-config | while read -r file; do
+        sed "/$old_css/d" "$file" > .css.new
+        cat .css.new > "$file"
+        rm .css.new
+    done
+fi
+if [ -n "$(value AUTHENTIK_URL)" ] && ! grep -rqE '^ *["'"'"']?custom-css' private-config; then
+    cp config-example/login-button.yml private-config/
 fi
 
 # The editor runs as this user, never as root.
