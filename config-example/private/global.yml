@@ -5,11 +5,6 @@ ui:
   logo: "https://example.com/logo.png"
   link: https://example.com
   dashboard-subheading: Status of different services
-  # The a[href="/oidc/login"] lines make the login button say "Authentik", in its orange
-  custom-css: |
-    #social { display: none; }
-    a[href="/oidc/login"], a[href="/oidc/login"]:hover { font-size: 0; background: #fd4b2d; color: #000; }
-    a[href="/oidc/login"]::after { content: "Login with Authentik"; font-size: 0.875rem; }
 storage:
   type: sqlite
   path: /data/data.db
