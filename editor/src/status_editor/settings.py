@@ -28,13 +28,14 @@ def read_settings(env: Mapping[str, str]) -> Settings:
         raise ValueError("EDITOR_PASSWORD must be at least 12 characters")
     if not re.fullmatch(r"https?://[^/]+/?", url):
         raise ValueError("EDITOR_URL must be an address like https://status-edit.example.com")
-    issuer, client_id, client_secret = (env.get(f"OIDC_{name}", "") for name in ("ISSUER", "CLIENT_ID", "CLIENT_SECRET"))
-    if any((issuer, client_id, client_secret)) and not all((issuer, client_id, client_secret)):
-        raise ValueError("Set all of OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET, or none of them")
+    authentik, client_id, client_secret = (env.get(name, "") for name in ("AUTHENTIK_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"))
+    if any((authentik, client_id, client_secret)) and not all((authentik, client_id, client_secret)):
+        raise ValueError("Set all of AUTHENTIK_URL, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET, or none of them")
+    slug = env.get("AUTHENTIK_SLUG") or "status"
     return Settings(
         editor_password=SecretStr(password),
         editor_url=url,
-        oidc_issuer=issuer,
+        oidc_issuer=f"{authentik.rstrip('/')}/application/o/{slug}/" if authentik else "",
         oidc_client_id=client_id,
         oidc_client_secret=SecretStr(client_secret),
         public_dir=Path(env.get("PUBLIC_DIR", "/config/public")),
