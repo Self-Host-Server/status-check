@@ -11,21 +11,20 @@ from status_editor.yaml_files import config_files
 BACKUPS_KEPT = 20
 
 
-class SaveError(Exception):
-    """Nothing was changed; the message says why."""
-
-
-def save(settings: Settings, changes: dict[Path, str]) -> None:
-    check(settings, changes)
+def save(settings: Settings, changes: dict[Path, str]) -> str | None:
+    """Return None once saved. Otherwise nothing was changed, and the text says why."""
+    if error := check(settings, changes):
+        return error
     try:
         back_up(settings, changes)
         replace_all(changes)
-    except OSError as error:
-        raise SaveError(f"Could not write the config files: {error}") from error
+    except OSError as problem:
+        return f"Could not write the config files: {problem}"
+    return None
 
 
-def check(settings: Settings, changes: dict[Path, str]) -> None:
-    """Check the config as each of the two Gatus containers would see it."""
+def check(settings: Settings, changes: dict[Path, str]) -> str | None:
+    """Return Gatus's error, or None if valid. Checks the config as each of the two Gatus containers would see it."""
     with tempfile.TemporaryDirectory() as tmp:
         views = {
             "public": [(settings.public_dir, "public")],
@@ -44,7 +43,8 @@ def check(settings: Settings, changes: dict[Path, str]) -> None:
                     target.write_text(changes[path] if path in changes else path.read_text())
             staged.mkdir(exist_ok=True)
             if error := precheck(staged, settings.gatus_binary):
-                raise SaveError(f"Gatus rejected this for the {view} dashboard: {error}")
+                return f"Gatus rejected this for the {view} dashboard: {error}"
+    return None
 
 
 def back_up(settings: Settings, changes: dict[Path, str]) -> None:

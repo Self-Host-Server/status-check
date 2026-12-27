@@ -2,12 +2,13 @@
 
 import re, pytest
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
 from status_editor import store
 from status_editor.main import app
-from status_editor.settings import Settings, get_settings
+from status_editor.settings import get_settings, read_settings
 
 PASSWORD = "shelby-password"
 URL = "http://testserver"
@@ -46,43 +47,37 @@ NEW = {
 }
 
 
-class Env:
-    def __init__(self, root: Path) -> None:
-        self.root = root
-        self.public = root / "public/endpoints/apps.yml"
-        self.private = root / "private/apps.yml"
-        self.public.parent.mkdir(parents=True)
-        self.private.parent.mkdir()
-        self.public.write_text(PUBLIC)
-        self.private.write_text(PRIVATE)
-        for name in ("public", "private"):
-            (root / name / "global.yml").write_text(UI)
-        self.client = TestClient(app, headers={"origin": URL}, follow_redirects=False)
-        self.client.auth = ("admin", PASSWORD)
+def link(env, name: str, action: str) -> str:
+    response = env.client.get("/")
+    assert response.status_code == 200
+    match = re.search(rf'href="([^"]+/{action})" aria-label="\w+ {name}"', response.text)
+    assert match
+    return match[1]
 
-    def link(self, name: str, action: str) -> str:
-        match = re.search(rf'href="([^"]+/{action})" aria-label="\w+ {name}"', self.get("/"))
-        assert match
-        return match[1]
 
-    def get(self, path: str) -> str:
-        response = self.client.get(path)
-        assert response.status_code == 200
-        return response.text
-
-    def unchanged(self) -> bool:
-        return (self.public.read_text(), self.private.read_text()) == (PUBLIC, PRIVATE)
+def unchanged(env) -> bool:
+    return (env.public.read_text(), env.private.read_text()) == (PUBLIC, PRIVATE)
 
 
 @pytest.fixture
 def env(tmp_path: Path):
-    settings = Settings(
+    public = tmp_path / "public/endpoints/apps.yml"
+    private = tmp_path / "private/apps.yml"
+    public.parent.mkdir(parents=True)
+    private.parent.mkdir()
+    public.write_text(PUBLIC)
+    private.write_text(PRIVATE)
+    for name in ("public", "private"):
+        (tmp_path / name / "global.yml").write_text(UI)
+    settings = get_settings()._replace(
         public_dir=tmp_path / "public",
         private_dir=tmp_path / "private",
         backup_dir=tmp_path / "backups",
     )
     app.dependency_overrides[get_settings] = lambda: settings
-    yield Env(tmp_path)
+    client = TestClient(app, headers={"origin": URL}, follow_redirects=False)
+    client.auth = ("admin", PASSWORD)
+    yield SimpleNamespace(root=tmp_path, public=public, private=private, client=client)
     app.dependency_overrides.clear()
 
 
@@ -104,22 +99,22 @@ def test_add_appends_and_backs_up(env):
 
 def test_edit_changes_one_line_only(env):
     data = SHELBY | {"interval": "1m"}
-    assert env.client.post(env.link("Shelby App", "edit"), data=data).status_code == 303
+    assert env.client.post(link(env, "Shelby App", "edit"), data=data).status_code == 303
     assert env.public.read_text() == PUBLIC.replace("interval: 5m", "interval: 1m")
 
 
 def test_move_both_ways_keeps_hidden_settings(env):
     data = SHELBY | {"visibility": "private", "group": "private"}
-    assert env.client.post(env.link("Shelby App", "edit"), data=data).status_code == 303
+    assert env.client.post(link(env, "Shelby App", "edit"), data=data).status_code == 303
     assert "Shelby" not in env.public.read_text()
     assert "timeout: 3s" in env.private.read_text()
-    assert env.client.post(env.link("Shelby App", "edit"), data=SHELBY).status_code == 303
+    assert env.client.post(link(env, "Shelby App", "edit"), data=SHELBY).status_code == 303
     assert "timeout: 3s" in env.public.read_text()
     assert env.private.read_text() == PRIVATE
 
 
 def test_delete_last_private_then_add(env):
-    assert env.client.post(env.link("Router", "delete")).status_code == 303
+    assert env.client.post(link(env, "Router", "delete")).status_code == 303
     assert "Router" not in env.private.read_text()
     assert env.client.post("/add", data=NEW | {"visibility": "private"}).status_code == 303
     assert "  - name: New\n    group: private" in env.private.read_text()
@@ -140,7 +135,7 @@ def test_gatus_rejects_bad_edits(env, bad, reason):
     response = env.client.post("/add", data=NEW | bad)
     assert response.status_code == 422
     assert reason in response.text.split('role="alert">')[1].split("</p>")[0]
-    assert env.unchanged()
+    assert unchanged(env)
 
 
 def test_failed_write_restores_files(env, monkeypatch):
@@ -153,16 +148,16 @@ def test_failed_write_restores_files(env, monkeypatch):
 
     monkeypatch.setattr(store, "write", fail_on_private)
     data = SHELBY | {"visibility": "private"}
-    response = env.client.post(env.link("Shelby App", "edit"), data=data)
+    response = env.client.post(link(env, "Shelby App", "edit"), data=data)
     assert response.status_code == 422 and "disk full" in response.text
-    assert env.unchanged()
+    assert unchanged(env)
 
 
 def test_stale_form_is_rejected(env):
-    link = env.link("Shelby App", "edit")
+    old_form = link(env, "Shelby App", "edit")
     newer = PUBLIC.replace("interval: 5m", "interval: 9m")
     env.public.write_text(newer)
-    assert "after you opened it" in env.client.post(link, data=SHELBY).text
+    assert "after you opened it" in env.client.post(old_form, data=SHELBY).text
     assert env.public.read_text() == newer
 
 
@@ -173,9 +168,19 @@ def test_access(env):
     assert stranger.get("/", auth=("admin", "wrong")).status_code == 401
     foreign = {"origin": "https://evil.example.com"}
     assert env.client.post("/add", data=NEW, headers=foreign).status_code == 403
-    assert env.unchanged()
+    assert unchanged(env)
 
 
-def test_short_password_is_refused():
-    with pytest.raises(ValueError):
-        Settings(editor_password="short")
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        ({"EDITOR_PASSWORD": "short"}, "EDITOR_PASSWORD"),
+        ({"EDITOR_URL": ""}, "EDITOR_URL"),
+        ({"EDITOR_URL": f"{URL}/path"}, "EDITOR_URL"),
+    ],
+)
+def test_bad_settings_are_refused(bad, reason):
+    good = {"EDITOR_PASSWORD": PASSWORD, "EDITOR_URL": URL}
+    assert PASSWORD not in repr(read_settings(good))
+    with pytest.raises(ValueError, match=reason):
+        read_settings(good | bad)

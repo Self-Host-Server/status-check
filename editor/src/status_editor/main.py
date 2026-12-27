@@ -11,9 +11,8 @@ from fastapi.templating import Jinja2Templates
 from ruamel.yaml.error import YAMLError
 
 from status_editor import monitors
-from status_editor.monitors import Fields
+from status_editor.monitors import NEW_MONITOR, Fields
 from status_editor.settings import Settings, get_settings
-from status_editor.store import SaveError
 from status_editor.yaml_files import config_files, load
 
 get_settings()  # refuse to start without a valid password and address
@@ -95,15 +94,13 @@ def index(request: Request, settings: Config, done: str = "") -> Response:
 
 @app.get("/add", response_class=HTMLResponse, dependencies=[Guarded])
 def add_form(request: Request, settings: Config) -> Response:
-    return page(request, settings, "form.html", fields=Fields(), editing=False)
+    return page(request, settings, "form.html", fields=NEW_MONITOR, editing=False)
 
 
 @app.post("/add", response_class=HTMLResponse, dependencies=[Guarded])
 def add(request: Request, settings: Config, fields: Submitted) -> Response:
-    try:
-        monitors.add(settings, fields)
-    except SaveError as error:
-        return page(request, settings, "form.html", 422, fields=fields, editing=False, error=str(error))
+    if error := monitors.add(settings, fields):
+        return page(request, settings, "form.html", 422, fields=fields, editing=False, error=error)
     return back_to_list("added")
 
 
@@ -117,10 +114,8 @@ def edit_form(request: Request, settings: Config, monitor_id: str) -> Response:
 
 @app.post("/monitors/{monitor_id}/edit", response_class=HTMLResponse, dependencies=[Guarded])
 def edit(request: Request, settings: Config, monitor_id: str, fields: Submitted) -> Response:
-    try:
-        monitors.change(settings, monitor_id, fields)
-    except SaveError as error:
-        return page(request, settings, "form.html", 422, fields=fields, editing=True, error=str(error))
+    if error := monitors.change(settings, monitor_id, fields):
+        return page(request, settings, "form.html", 422, fields=fields, editing=True, error=error)
     return back_to_list("saved")
 
 
@@ -134,8 +129,6 @@ def delete_form(request: Request, settings: Config, monitor_id: str) -> Response
 
 @app.post("/monitors/{monitor_id}/delete", response_class=HTMLResponse, dependencies=[Guarded])
 def delete(request: Request, settings: Config, monitor_id: str) -> Response:
-    try:
-        monitors.delete(settings, monitor_id)
-    except SaveError as error:
-        return page(request, settings, "error.html", 422, error=str(error))
+    if error := monitors.delete(settings, monitor_id):
+        return page(request, settings, "error.html", 422, error=error)
     return back_to_list("deleted")
