@@ -1,0 +1,5 @@
+# setup.sh copies this into private-config/. EDITOR_URL comes from .env.
+ui:
+  buttons:
+    - name: "Edit"
+      link: "${EDITOR_URL}"
