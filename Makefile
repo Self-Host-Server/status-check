@@ -7,6 +7,8 @@ ifneq (,$(wildcard .env))
     export $(shell sed 's/=.*//' .env)
 endif
 
+conda_name ?= status
+
 run:=conda run -n $(conda_name) 
 
 node:

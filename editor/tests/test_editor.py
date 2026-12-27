@@ -1,12 +1,13 @@
 """Every save here is checked by a real gatus binary (see conftest.py)."""
 
-import re, pytest
+import re, time, pytest
 from pathlib import Path
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
-from status_editor import store
+from status_editor import main, store
 from status_editor.main import app
 from status_editor.settings import get_settings, read_settings
 
@@ -171,12 +172,73 @@ def test_access(env):
     assert unchanged(env)
 
 
+@pytest.fixture
+def visitor(env):
+    """Someone not logged in, with Authentik set up but unreachable."""
+    oidc = {"oidc_issuer": "http://127.0.0.1:9/", "oidc_client_id": "id", "oidc_client_secret": SecretStr("shelby-secret")}
+    settings = app.dependency_overrides[get_settings]()._replace(**oidc)
+    app.dependency_overrides[get_settings] = lambda: settings
+    return TestClient(app, headers={"origin": URL}, follow_redirects=False)
+
+
+def answer(monkeypatch, token: dict) -> None:
+    """Make Authentik answer a login with this token."""
+
+    async def authorize_access_token(request):
+        return token
+
+    monkeypatch.setattr(main, "authentik", lambda settings: SimpleNamespace(authorize_access_token=authorize_access_token))
+
+
+def test_visitors_are_sent_to_authentik(env, visitor):
+    assert visitor.get("/").headers["location"] == "/login"
+    refused = visitor.post("/add", data=NEW)
+    assert refused.status_code == 401 and "expired" in refused.text
+    assert unchanged(env)
+
+
+def test_password_works_when_authentik_is_down(visitor):
+    failed = visitor.get("/login")
+    assert failed.status_code == 502 and 'href="/password"' in failed.text
+    assert "Basic" in visitor.get("/password").headers["www-authenticate"]
+    assert visitor.get("/password", auth=("admin", "wrong")).status_code == 401
+    assert visitor.get("/password", auth=("admin", PASSWORD)).headers["location"] == "/"
+    assert visitor.get("/", auth=("admin", PASSWORD)).status_code == 200
+
+
+def test_authentik_login_lasts_eight_hours(visitor, monkeypatch):
+    answer(monkeypatch, {"userinfo": {"sub": "shelby"}})
+    assert visitor.get("/callback").headers["location"] == "/"
+    assert visitor.get("/").status_code == 200
+    foreign = {"origin": "https://evil.example.com"}
+    assert visitor.post("/add", data=NEW, headers=foreign).status_code == 403
+    assert visitor.post("/add", data=NEW).status_code == 303
+    later = time.time() + 8 * 60 * 60 + 5
+    monkeypatch.setattr(time, "time", lambda: later)
+    assert visitor.get("/").headers["location"] == "/login"
+
+
+def test_unproven_logins_are_refused(visitor, monkeypatch):
+    assert visitor.get("/callback?code=x&state=forged").status_code == 403
+    assert visitor.get("/callback?error=access_denied").status_code == 403
+    answer(monkeypatch, {"access_token": "no ID token"})
+    assert visitor.get("/callback").status_code == 403
+    assert visitor.get("/").headers["location"] == "/login"
+
+
+def test_saving_works_with_a_locked_private_dashboard(env):
+    lock = 'security:\n  oidc:\n    issuer-url: "${AUTHENTIK_URL}"\n'
+    (env.root / "private/global.yml").write_text(UI + lock)
+    assert env.client.post("/add", data=NEW).status_code == 303
+
+
 @pytest.mark.parametrize(
     ("bad", "reason"),
     [
         ({"EDITOR_PASSWORD": "short"}, "EDITOR_PASSWORD"),
         ({"EDITOR_URL": ""}, "EDITOR_URL"),
         ({"EDITOR_URL": f"{URL}/path"}, "EDITOR_URL"),
+        ({"AUTHENTIK_URL": "https://auth.example.com/"}, "OIDC_CLIENT_ID"),
     ],
 )
 def test_bad_settings_are_refused(bad, reason):
