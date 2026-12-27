@@ -1,0 +1,63 @@
+services:
+  gatus-public:
+    image: twinproduction/gatus:latest
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - GATUS_CONFIG_PATH=/public-config
+    volumes:
+      - ./public-config:/public-config
+      - data-public:/data/
+
+  gatus-private:
+    image: twinproduction/gatus:latest
+    restart: always
+    ports:
+      - "8081:8080"
+    environment:
+      - GATUS_CONFIG_PATH=/gatus-config
+      - EDITOR_URL=${EDITOR_URL:-}
+      - PRIVATE_URL=${PRIVATE_URL:-}
+      - AUTHENTIK_URL=${AUTHENTIK_URL:-}
+      - AUTHENTIK_SLUG=${AUTHENTIK_SLUG:-status}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+    volumes:
+      - ./public-config/endpoints:/gatus-config/public
+      - ./private-config:/gatus-config/private
+      - data-private:/data/
+
+  editor:
+    build:
+      context: .
+      dockerfile: editor/Dockerfile
+    restart: always
+    user: "${EDITOR_UID:-1000}:${EDITOR_GID:-1000}"
+    ports:
+      - "8082:8000"
+    environment:
+      - EDITOR_PASSWORD=${EDITOR_PASSWORD:-}
+      - EDITOR_URL=${EDITOR_URL:-}
+      - AUTHENTIK_URL=${AUTHENTIK_URL:-}
+      - AUTHENTIK_SLUG=${AUTHENTIK_SLUG:-status}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+    volumes:
+      - ./public-config:/config/public
+      - ./private-config:/config/private
+      - ./backups:/backups
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')",
+        ]
+      interval: 30s
+      retries: 3
+
+volumes:
+  data-public:
+  data-private:

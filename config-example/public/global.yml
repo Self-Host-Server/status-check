@@ -7,8 +7,8 @@ ui:
   dashboard-subheading: Status of different services
   custom-css: "#social { display: none; }"
   buttons:
-    - name: "Home"
-      link: "https://example.com"
+    - name: "Private"
+      link: "https://status-private.example.com"
 storage:
   type: sqlite
   path: /data/data.db

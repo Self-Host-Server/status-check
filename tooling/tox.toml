@@ -1,0 +1,251 @@
+# Test & task runner. Tox finds this file through TOX_CONFIG_FILE, set in environment.yml.
+# Without that: tox -c tooling/tox.toml
+# Default envs run when you type `tox` with no arguments
+env_list = ["lint", "types", "tests", "prettier", "toml-lint", "duplicate-code"]
+work_dir = "/tmp/.tox"
+
+# Shared base config inherited by all envs
+[env_run_base]
+change_dir = "{tox_root}/.." # run everything from the repo root
+# GATUS_BINARY: optional; without it the tests copy gatus out of its Docker image
+pass_env = ["PATH", "GATUS_BINARY"]
+# Prettier skips the templates folder below because it breaks Jinja
+set_env = { TOX_CONFIG_FILE = "tooling/tox.toml", VIRTUALENV_OVERRIDE_APP_DATA = "{work_dir}/.virtualenv", PRETTIER_GLOB = "**/*.{css,js,html,json,yml,yaml,md}" }
+
+# --- Linting ----------------------------------------------------------------
+
+[env.lint]
+skip_install = true
+base_python = "python3"
+deps = ["ruff"]
+commands = [
+  [
+    "ruff",
+    "check",
+    "--config",
+    "tooling/ruff.toml",
+    "--no-cache",
+    ".",
+  ],
+]
+
+[env."combined-imports-check"]
+skip_install = true
+deps = []
+commands = [["python3", "tooling/scripts/combined_imports_check.py"]]
+
+[env."no-classes-check"]
+skip_install = true
+deps = []
+commands = [["python3", "tooling/scripts/no_classes_check.py"]]
+
+[env.types]
+skip_install = true
+allowlist_externals = ["uv"]
+commands = [
+  [
+    "uv",
+    "run",
+    "--project",
+    "tooling",
+    "--frozen",
+    "mypy",
+    "--config-file",
+    "tooling/mypy.ini",
+  ],
+]
+
+# --- Formatting -------------------------------------------------------------
+
+[env.format]
+skip_install = true
+deps = ["ruff"]
+allowlist_externals = ["npx"]
+commands = [
+  [
+    "python3",
+    "tooling/scripts/combined_imports_check.py",
+    "--fix",
+  ],
+  [
+    "ruff",
+    "format",
+    "--config",
+    "tooling/ruff.toml",
+    "--no-cache",
+    "--verbose",
+    ".",
+  ],
+  [
+    "ruff",
+    "check",
+    "--config",
+    "tooling/ruff.toml",
+    "--no-cache",
+    "--fix",
+    "--verbose",
+    ".",
+  ],
+  [
+    "npx",
+    "--yes",
+    "prettier@3",
+    "--write",
+    "--log-level",
+    "log",
+    "{env:PRETTIER_GLOB}",
+    "!editor/src/status_editor/templates/**",
+  ],
+  [
+    "npx",
+    "--yes",
+    "@taplo/cli",
+    "fmt",
+    "--no-auto-config",
+    "tooling/*.toml",
+  ],
+]
+
+[env.prettier]
+skip_install = true
+allowlist_externals = ["npx"]
+commands = [
+  [
+    "npx",
+    "--yes",
+    "prettier@3",
+    "--check",
+    "{env:PRETTIER_GLOB}",
+    "!editor/src/status_editor/templates/**",
+  ],
+]
+
+[env."toml-lint"]
+skip_install = true
+allowlist_externals = ["npx"]
+commands = [
+  [
+    "npx",
+    "--yes",
+    "@taplo/cli",
+    "fmt",
+    "--check",
+    "--no-auto-config",
+    "tooling/*.toml",
+  ],
+  [
+    "npx",
+    "--yes",
+    "@taplo/cli",
+    "lint",
+    "--no-auto-config",
+    "tooling/*.toml",
+  ],
+]
+
+# --- Duplication --------------------------------------------------------
+
+[env."duplicate-code"]
+skip_install = true
+allowlist_externals = ["npx"]
+commands = [
+  [
+    "npx",
+    "--yes",
+    "jscpd@5.4.3",
+    "--config",
+    "tooling/jscpd.json",
+    ".",
+  ],
+]
+
+# --- Security -----------------------------------------------------------
+
+[env."secret-detection"]
+skip_install = true
+allowlist_externals = ["docker"]
+commands = [
+  [
+    "docker",
+    "run",
+    "--rm",
+    "-v",
+    "{tox_root}/..:/repo",
+    "trufflesecurity/trufflehog:latest",
+    "git",
+    "file:///repo",
+    "--results=verified,unverified,unknown",
+    "--fail",
+  ],
+]
+
+[env.gitleaks]
+skip_install = true
+allowlist_externals = ["docker"]
+commands = [
+  [
+    "docker",
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "-v",
+    "{tox_root}/..:/repo:ro",
+    "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f",
+    "git",
+    "/repo",
+    "--redact",
+    "--no-banner",
+    "--log-opts=--all",
+  ],
+]
+
+# --- Aggregate (CI) ---------------------------------------------------------
+
+[env.tests]
+skip_install = true
+allowlist_externals = ["uv"]
+commands = [
+  [
+    "uv",
+    "run",
+    "--project",
+    "tooling",
+    "--frozen",
+    "pytest",
+    "-c",
+    "tooling/pytest.ini",
+    "--rootdir",
+    ".",
+  ],
+]
+
+[env."ci-lint"]
+skip_install = true
+deps = []
+allowlist_externals = ["tox"]
+commands = [
+  [
+    "tox",
+    "-e",
+    "lint,types,prettier,toml-lint,combined-imports-check,no-classes-check",
+  ],
+]
+
+[env.github]
+skip_install = true
+allowlist_externals = ["tox"]
+commands = [["tox", "-e", "tests,ci-lint"]]
+
+[env.docker]
+skip_install = true
+deps = []
+allowlist_externals = ["tox"]
+commands = [["tox", "-e", "github,secret-detection,duplicate-code"]]
+
+# Formats source and runs checks.
+[env.all]
+skip_install = true
+deps = []
+allowlist_externals = ["tox"]
+commands = [["tox", "-e", "format"], ["tox", "-e", "docker"]]

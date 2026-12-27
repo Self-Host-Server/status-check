@@ -1,0 +1,8 @@
+# setup.sh copies this into private-config/ if you use Authentik. The values come from .env.
+security:
+  oidc:
+    issuer-url: "${AUTHENTIK_URL}/application/o/${AUTHENTIK_SLUG}/"
+    client-id: "${OIDC_CLIENT_ID}"
+    client-secret: "${OIDC_CLIENT_SECRET}"
+    redirect-url: "${PRIVATE_URL}/authorization-code/callback"
+    scopes: ["openid"]

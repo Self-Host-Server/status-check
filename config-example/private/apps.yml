@@ -1,0 +1,7 @@
+endpoints:
+  - name: My Router
+    group: private
+    url: "icmp://192.0.2.1"
+    interval: 5m
+    conditions:
+      - "[CONNECTED] == true"
