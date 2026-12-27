@@ -1,39 +1,30 @@
-import secrets
+import logging, secrets, time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response
+from authlib.integrations.starlette_client import OAuthError
+from fastapi import Depends, FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from httpx2 import HTTPError
 from ruamel.yaml.error import YAMLError
+from starlette.middleware.sessions import SessionMiddleware
 
 from status_editor import monitors
+from status_editor.auth import SESSION_SECONDS, Config, authentik, guard, require_password
 from status_editor.monitors import NEW_MONITOR, Fields
 from status_editor.settings import Settings, get_settings
 from status_editor.yaml_files import config_files, load
 
-get_settings()  # refuse to start without a valid password and address
+settings_at_start = get_settings()  # refuse to start without a valid password and address
 
 HERE = Path(__file__).parent
 MESSAGES = {"added": "Monitor added.", "saved": "Changes saved.", "deleted": "Monitor deleted."}
 
 templates = Jinja2Templates(HERE / "templates")
-basic = HTTPBasic(realm="Status editor")
-Config = Annotated[Settings, Depends(get_settings)]
-
-
-def guard(request: Request, settings: Config, login: Annotated[HTTPBasicCredentials, Depends(basic)]) -> None:
-    password = settings.editor_password.get_secret_value().encode()
-    user_ok = secrets.compare_digest(login.username.encode(), b"admin")
-    password_ok = secrets.compare_digest(login.password.encode(), password)
-    if not (user_ok and password_ok):
-        raise HTTPException(401, "Wrong login", {"WWW-Authenticate": 'Basic realm="Status editor"'})
-    # Browsers send the saved login even when another site submits the form.
-    if request.method != "GET" and request.headers.get("origin") != settings.editor_url.rstrip("/"):
-        raise HTTPException(403, "Open the editor at the address set in EDITOR_URL to make changes")
+log = logging.getLogger("uvicorn.error")
 
 
 def form_fields(
@@ -52,6 +43,13 @@ Guarded = Depends(guard)
 Submitted = Annotated[Fields, Depends(form_fields)]
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=secrets.token_urlsafe(),  # new on every start: a restart logs everyone out
+    session_cookie="editor_session",
+    max_age=SESSION_SECONDS,
+    https_only=settings_at_start.editor_url.startswith("https://"),
+)
 
 
 @app.middleware("http")
@@ -83,6 +81,42 @@ def back_to_list(done: str) -> Response:
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login(request: Request, settings: Config) -> Response:
+    if not settings.oidc_issuer:
+        return RedirectResponse("/", 303)
+    try:
+        return await authentik(settings).authorize_redirect(request, settings.editor_url.rstrip("/") + "/callback")
+    except (HTTPError, ValueError) as error:
+        return login_failed(request, 502, "Could not reach Authentik.", error)
+
+
+@app.get("/callback", response_class=HTMLResponse)
+async def callback(request: Request, settings: Config) -> Response:
+    if not settings.oidc_issuer:
+        return RedirectResponse("/", 303)
+    try:
+        token = await authentik(settings).authorize_access_token(request)
+    except (OAuthError, HTTPError, ValueError) as error:
+        return login_failed(request, 403, "Authentik did not log you in.", error)
+    if not token.get("userinfo"):  # only set once the signed ID token has been checked
+        return login_failed(request, 403, "Authentik did not log you in.", "no ID token")
+    request.session.clear()
+    request.session["until"] = int(time.time()) + SESSION_SECONDS
+    return RedirectResponse("/", 303)
+
+
+def login_failed(request: Request, status: int, message: str, reason: object) -> Response:
+    log.warning("Login failed: %s", reason)
+    return templates.TemplateResponse(request, "login_failed.html", {"error": message}, status)
+
+
+@app.get("/password", dependencies=[Depends(require_password)])
+def password() -> Response:
+    """The browser asks for the backup password here, then sends it with every page."""
+    return RedirectResponse("/", 303)
 
 
 @app.get("/", response_class=HTMLResponse, dependencies=[Guarded])
