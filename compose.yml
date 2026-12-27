@@ -6,6 +6,7 @@ services:
       - "8080:8080"
     environment:
       - GATUS_CONFIG_PATH=/public-config
+      - EDITOR_URL=${EDITOR_URL:-}
     volumes:
       - ./public-config:/public-config
       - data-public:/data/

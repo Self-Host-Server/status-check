@@ -1,4 +1,4 @@
-# setup.sh copies this into private-config/. EDITOR_URL comes from .env.
+# setup.sh copies this into public-config/ and private-config/. EDITOR_URL comes from .env.
 ui:
   buttons:
     - name: "Edit"
