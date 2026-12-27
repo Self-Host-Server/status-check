@@ -227,7 +227,7 @@ def test_unproven_logins_are_refused(visitor, monkeypatch):
 
 
 def test_saving_works_with_a_locked_private_dashboard(env):
-    lock = 'security:\n  oidc:\n    issuer-url: "${OIDC_ISSUER}"\n'
+    lock = 'security:\n  oidc:\n    issuer-url: "${AUTHENTIK_URL}"\n'
     (env.root / "private/global.yml").write_text(UI + lock)
     assert env.client.post("/add", data=NEW).status_code == 303
 
@@ -238,7 +238,7 @@ def test_saving_works_with_a_locked_private_dashboard(env):
         ({"EDITOR_PASSWORD": "short"}, "EDITOR_PASSWORD"),
         ({"EDITOR_URL": ""}, "EDITOR_URL"),
         ({"EDITOR_URL": f"{URL}/path"}, "EDITOR_URL"),
-        ({"OIDC_ISSUER": "https://auth.example.com/"}, "OIDC_CLIENT_ID"),
+        ({"AUTHENTIK_URL": "https://auth.example.com/"}, "OIDC_CLIENT_ID"),
     ],
 )
 def test_bad_settings_are_refused(bad, reason):
