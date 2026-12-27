@@ -1,0 +1,7 @@
+# setup.sh copies this into private-config/ if you use Authentik and have no custom-css yet.
+# The a[href="/oidc/login"] lines make the login button say "Authentik", in its orange.
+ui:
+  custom-css: |
+    #social { display: none; }
+    a[href="/oidc/login"], a[href="/oidc/login"]:hover { font-size: 0; background: #fd4b2d; color: #000; }
+    a[href="/oidc/login"]::after { content: "Login with Authentik"; font-size: 0.875rem; }
