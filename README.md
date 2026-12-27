@@ -108,7 +108,9 @@ docker compose up -d --build
 | Private dashboard | `http://localhost:8081` |
 | Editor            | `http://localhost:8082` |
 
-Log in to the editor as `admin` with your `EDITOR_PASSWORD`. Saving only works from the exact address in `EDITOR_URL`. Put the editor behind an HTTPS reverse proxy; do not expose port 8082 to the internet directly.
+Log in to the editor as `admin` with your `EDITOR_PASSWORD`, or [set up Authentik](#logging-in-with-authentik). Saving only works from the exact address in `EDITOR_URL`. Put the editor behind an HTTPS reverse proxy; do not expose port 8082 to the internet directly.
+
+Until you set up [Authentik](#logging-in-with-authentik), anyone who can reach port 8081 can see the private dashboard.
 
 To follow logs:
 
@@ -131,6 +133,28 @@ docker compose pull gatus-public gatus-private
 docker compose build --pull editor
 docker compose up -d
 ```
+
+## Logging in with Authentik
+
+One Authentik login can lock both the editor and the private dashboard. The public dashboard stays open.
+
+1. In Authentik, create an application with the slug `status` and an **OAuth2/OpenID** provider:
+   - Client type: confidential
+   - Grant type: authorization code
+   - Signing key: choose one, such as the self-signed certificate. Gatus rejects logins without it.
+   - Redirect URIs (strict, type authorization):
+     - `https://status-edit.example.com/callback`
+     - `https://status-private.example.com/authorization-code/callback`
+2. On the application, bind the users or group you want to allow. Without a binding, everyone with an Authentik account can edit your monitors.
+3. Copy the client ID and secret into `.env` with the issuer, `https://auth.example.com/application/o/status/`.
+4. Add the `security` section from `config-example/private/global.yml` to `private-config/global.yml`, with your private dashboard's address. Copy its `custom-css` too if you want an orange "Login with Authentik" button instead of "Login with OIDC".
+5. Run `docker compose up -d --build`.
+
+Logins last 8 hours, so removing someone in Authentik can take that long to lock them out. Restart both services to do it at once: `docker compose restart editor gatus-private`.
+
+**If Authentik is down:** open `/password` on the editor and log in as `admin` with `EDITOR_PASSWORD`. The private dashboard has no backup login. It keeps running, but if it restarts or its config changes it stops checking monitors until Authentik is back. To run it without Authentik, remove the `security` section.
+
+Even with a login, Gatus leaves its badges, charts and uptime numbers open to anyone who knows a monitor's name and group.
 
 ## Upgrading from the version without an editor
 
